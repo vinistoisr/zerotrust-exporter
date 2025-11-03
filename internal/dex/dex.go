@@ -55,7 +55,7 @@ type HTTPResults struct {
 	} `json:"resourceFetchTime"`
 }
 
-type DexTests struct {
+type Tests struct {
 	TestID            string             `json:"id"`
 	TestName          string             `json:"name"`
 	Kind              string             `json:"kind"`
@@ -104,14 +104,14 @@ func createRequest(ctx context.Context, url string, page int, perPage int) (*htt
 }
 
 // CollectDexTests fetches all the tests from the dex API
-func CollectDexTests(ctx context.Context, accountID string) (map[string]DexTests, error) {
+func CollectDexTests(ctx context.Context, accountID string) (map[string]Tests, error) {
 	log.Printf("Fetching dex tests for account %s", accountID)
 	startTime := time.Now()
-	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/dex/tests", accountID)
+	url := fmt.Sprintf("https://api.cloudflare.com/client/v4/accounts/%s/dex/tests/overview", accountID)
 	page := 1
 	perPage := 50
 
-	tests := make(map[string]DexTests)
+	tests := make(map[string]Tests)
 
 	for {
 		log.Printf("Fetching page %d of dex tests", page)
@@ -125,26 +125,25 @@ func CollectDexTests(ctx context.Context, accountID string) (map[string]DexTests
 		if err != nil {
 			log.Printf("Error fetching dex tests: %v", err)
 			appmetrics.IncApiErrorsCounter()
-			appmetrics.SetUpMetric(0)
 			return nil, err
-		}
-		defer resp.Body.Close()
-
-		if resp.StatusCode != http.StatusOK {
-			log.Printf("Error fetching dex tests: %s", resp.Status)
-			appmetrics.IncApiErrorsCounter()
-			appmetrics.SetUpMetric(0)
-			return nil, fmt.Errorf("error fetching dex tests: %s", resp.Status)
 		}
 
 		var response ApiResponse
-		if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
-			log.Printf("Error decoding response: %v", err)
-			appmetrics.IncApiErrorsCounter()
-			appmetrics.SetUpMetric(0)
-			return nil, err
+		func() {
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				log.Printf("Error fetching dex tests: %s", resp.Status)
+				appmetrics.IncApiErrorsCounter()
+				return
+			}
+			if err := json.NewDecoder(resp.Body).Decode(&response); err != nil {
+				log.Printf("Error decoding response: %v", err)
+				appmetrics.IncApiErrorsCounter()
+			}
+		}()
+		if resp.StatusCode != http.StatusOK {
+			return nil, fmt.Errorf("error fetching dex tests: %s", resp.Status)
 		}
-
 		if !response.Success {
 			log.Printf("Error fetching dex tests: %v", response.Messages)
 			appmetrics.IncApiErrorsCounter()
@@ -158,7 +157,7 @@ func CollectDexTests(ctx context.Context, accountID string) (map[string]DexTests
 				continue
 			}
 
-			var dexTest DexTests
+			var dexTest Tests
 			if err := json.Unmarshal(data, &dexTest); err != nil {
 				log.Printf("Error unmarshalling test: %v", err)
 				continue
@@ -208,7 +207,6 @@ func CollectDexMetrics(ctx context.Context, accountID string) {
 	if err != nil {
 		log.Printf("Error collecting dex metrics: %v", err)
 		appmetrics.IncApiErrorsCounter()
-		appmetrics.SetUpMetric(0)
 		return
 	}
 

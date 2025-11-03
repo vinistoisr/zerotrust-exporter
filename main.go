@@ -4,7 +4,9 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/cloudflare/cloudflare-go"
 	"github.com/vinistoisr/zerotrust-exporter/internal/collector"
@@ -13,16 +15,17 @@ import (
 
 // Command-line flags
 var (
-	apiKey        string
-	accountID     string
-	debug         bool
-	enableDevices bool
-	enableUsers   bool
-	enableTunnels bool
-	enableDex     bool
-	listenAddr    string
-	port          int
-	client        *cloudflare.API
+	apiKey         string
+	accountID      string
+	debug          bool
+	enableDevices  bool
+	enableUsers    bool
+	enableTunnels  bool
+	enableDex      bool
+	enableMagicWAN bool
+	listenAddr     string
+	port           int
+	client         *cloudflare.API
 )
 
 func init() {
@@ -34,6 +37,7 @@ func init() {
 	enableUsers = os.Getenv("USERS") == "true"
 	enableTunnels = os.Getenv("TUNNELS") == "true"
 	enableDex = os.Getenv("DEX") == "true"
+	enableMagicWAN = os.Getenv("MWAN") == "true"
 	listenAddr = os.Getenv("INTERFACE")
 	port = 9184 // Default port
 	if portEnv := os.Getenv("PORT"); portEnv != "" {
@@ -48,9 +52,13 @@ func init() {
 	flag.BoolVar(&enableUsers, "users", enableUsers, "Enable users metrics")
 	flag.BoolVar(&enableTunnels, "tunnels", enableTunnels, "Enable tunnels metrics")
 	flag.BoolVar(&enableDex, "dex", enableDex, "Enable dex metrics")
+	flag.BoolVar(&enableMagicWAN, "mwan", enableMagicWAN, "Enable magic wan metrics")
 	flag.StringVar(&listenAddr, "interface", listenAddr, "Listening interface (default: any)")
 	flag.IntVar(&port, "port", port, "Listening port (default: 9184)")
 	flag.Parse()
+
+	// Set default HTTP client timeout to avoid hangs
+	http.DefaultClient.Timeout = 15 * time.Second
 
 	// Ensure required flags are provided
 	if apiKey == "" || accountID == "" {
@@ -67,7 +75,7 @@ func init() {
 	}
 
 	// Initialize config
-	config.InitConfig(apiKey, accountID, debug, enableDevices, enableUsers, enableTunnels, enableDex, client)
+	config.InitConfig(apiKey, accountID, debug, enableDevices, enableUsers, enableTunnels, enableDex, enableMagicWAN, client)
 }
 
 func main() {
@@ -79,7 +87,7 @@ func main() {
 		log.Printf("Users metrics enabled: %v", enableUsers)
 		log.Printf("Tunnels metrics enabled: %v", enableTunnels)
 		log.Printf("Dex metrics enabled: %v", enableDex)
-		log.Printf("API Key: %s%s", "************", apiKey[len(apiKey)-4:])
+		// Do not log API key for security reasons
 		log.Printf("Account ID: %s", accountID)
 	} else {
 		// Print normal startup message
