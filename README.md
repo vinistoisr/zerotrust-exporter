@@ -6,7 +6,7 @@ Cloudflare's own [Prometheus exporter](https://github.com/cloudflare/cloudflare-
 
 ![The Grafana dashboard, showing demo data](docs/dashboard.png)
 
-> **v2 is in development.** Every collector has been run against one live account, in December 2026, except four that need Magic WAN or the PII permission. That account had no connected devices or Gateway traffic, so those metrics are checked against Cloudflare's live schema and simulated data only. The `:2` image and the downloads below will exist once v2.0.0 is released. Until then, build from source.
+> **How v2 was tested:** every collector has been run against one live account, in December 2026, except four that need Magic WAN or the PII permission. That account had no connected devices or Gateway traffic, so those metrics are checked against Cloudflare's live schema and simulated data only.
 
 ## What you can see
 
