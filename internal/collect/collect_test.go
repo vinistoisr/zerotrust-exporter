@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -330,6 +331,38 @@ func TestOneBrokenDexTestDoesNotHideTheOthers(t *testing.T) {
 	if f.count("zerotrust_traceroute_rtt{") != 1 {
 		t.Error("the working test is missing")
 	}
+}
+
+// A busy account has more results than the exporter reads for one period.
+func TestPostureReadsBusyPeriodsInFull(t *testing.T) {
+	f := newFixture(t, nil)
+	const devices = 6000
+	step := 23 * time.Hour / devices
+	start := f.now.Add(-23 * time.Hour)
+	f.fake.Override("devices/logs/posture", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		since, _ := time.Parse(time.RFC3339, q.Get("since"))
+		until, _ := time.Parse(time.RFC3339, q.Get("until"))
+		page, _ := strconv.Atoi(q.Get("page"))
+		size, _ := strconv.Atoi(q.Get("per_page"))
+		list, skip := []any{}, (page-1)*size
+		for i := range devices {
+			at := start.Add(time.Duration(i) * step)
+			if at.Before(since) || at.After(until) {
+				continue
+			}
+			if skip--; skip >= 0 {
+				continue
+			}
+			if list = append(list, map[string]any{"timestamp": at, "device": map[string]any{"id": strconv.Itoa(i)},
+				"posture": map[string]any{"id": "r", "name": "Disk", "type": "disk", "success": true}}); len(list) == size {
+				break
+			}
+		}
+		fakecf.OK(w, list, nil)
+	})
+	f.run("devices_posture")
+	f.want("zerotrust_device_posture_devices{result=pass,rule=Disk,type=disk}", devices)
 }
 
 func TestPostureKeepsOnlyTheLatestResult(t *testing.T) {

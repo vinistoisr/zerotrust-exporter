@@ -2,6 +2,7 @@ package collect
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"sort"
 	"strconv"
@@ -241,7 +242,7 @@ func (s *set) devicesConnection(ctx context.Context) (*metrics.Batch, error) {
 const (
 	postureKeep     = 24 * time.Hour
 	posturePageSize = 100
-	postureMaxPages = 50
+	postureMaxPages = 10 // for one period; a fuller period is split
 )
 
 type postureResult struct {
@@ -262,7 +263,7 @@ func (s *set) devicePosture() collectFunc {
 		if from := now.Add(-postureKeep); since.Before(from) {
 			since = from
 		}
-		for page := 1; page <= postureMaxPages; page++ {
+		read := func(from, to time.Time, page int) (int, error) {
 			var list []struct {
 				Timestamp time.Time `json:"timestamp"`
 				Device    struct {
@@ -277,19 +278,36 @@ func (s *set) devicePosture() collectFunc {
 			}
 			// This endpoint does not report a total, so a short page is the end.
 			_, err := s.c.Get(ctx, s.c.Account("devices/logs/posture"), query(
-				"since", since.Format(time.RFC3339), "until", now.Format(time.RFC3339),
+				"since", from.Format(time.RFC3339), "until", to.Format(time.RFC3339),
 				"page", strconv.Itoa(page), "per_page", strconv.Itoa(posturePageSize)), &list)
-			if err != nil {
-				return nil, err
-			}
 			for _, r := range list {
 				k := [2]string{r.Device.ID, r.Posture.ID}
 				if r.Timestamp.After(latest[k].at) {
 					latest[k] = postureResult{r.Posture.Name, r.Posture.Type, r.Posture.Success, r.Timestamp}
 				}
 			}
-			if len(list) < posturePageSize {
-				break
+			return len(list), err
+		}
+		// since only moves past a period once all of it has been read.
+		for period := now.Sub(since); since.Before(now); {
+			to := since.Add(period)
+			if to.After(now) {
+				to = now
+			}
+			full := true
+			for page := 1; full && page <= postureMaxPages; page++ {
+				n, err := read(since, to, page)
+				if err != nil {
+					return nil, err
+				}
+				full = n >= posturePageSize
+			}
+			if !full {
+				since = to
+				continue
+			}
+			if period = (to.Sub(since) / 2).Truncate(time.Second); period < time.Second {
+				return nil, fmt.Errorf("more than %d posture results in one second", postureMaxPages*posturePageSize)
 			}
 		}
 		since = now.Add(-5 * time.Minute) // overlap, in case results arrive late
