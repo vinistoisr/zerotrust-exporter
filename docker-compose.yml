@@ -1,0 +1,44 @@
+# The exporter with Prometheus and Grafana, ready to use.
+#
+#   Try it with made-up data:   DEMO=true docker compose up --build
+#   Use your own account:       copy .env.example to .env, add your token, then
+#                               docker compose up --build
+#
+# Dashboard: http://localhost:3000 (admin / admin)
+# Status:    http://localhost:9184
+#
+# Ports are only open on this computer. Metrics can include user emails and
+# device names, so add authentication before exposing them.
+services:
+  exporter:
+    build: .
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DEMO: ${DEMO:-false}
+    ports: ["127.0.0.1:9184:9184"]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    volumes:
+      - ./examples/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./examples/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    volumes:
+      - ./examples/grafana/datasource.yml:/etc/grafana/provisioning/datasources/zerotrust.yml:ro
+      - ./examples/grafana/dashboards.yml:/etc/grafana/provisioning/dashboards/zerotrust.yml:ro
+      - ./examples/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["127.0.0.1:3000:3000"]
+    restart: unless-stopped
+
+volumes:
+  prometheus:
+  grafana:

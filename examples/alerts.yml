@@ -1,0 +1,106 @@
+# Example alerts. Adjust the thresholds to suit, then load this file from
+# rule_files in prometheus.yml.
+groups:
+  - name: zerotrust
+    rules:
+      - alert: ZeroTrustTunnelDown
+        expr: zerotrust_tunnel_status{status="down"} == 1
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Tunnel {{ $labels.name }} is down
+
+      - alert: ZeroTrustTunnelDegraded
+        expr: zerotrust_tunnel_status{status="degraded"} == 1
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Tunnel {{ $labels.name }} is degraded
+
+      - alert: ZeroTrustExpiringSoon
+        expr: ({__name__=~"zerotrust_.*_expiry_timestamp_seconds"} - time()) / 86400 > 0 < 14
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ or $labels.name $labels.id "The exporter API token" }} expires in {{ $value | humanize }} days'
+
+      # Stops after 30 days, so unused tokens do not alert forever.
+      - alert: ZeroTrustExpired
+        expr: (time() - {__name__=~"zerotrust_.*_expiry_timestamp_seconds"}) / 86400 >= 0 < 30
+        labels: { severity: critical }
+        annotations:
+          summary: '{{ or $labels.name $labels.id "The exporter API token" }} has expired'
+
+      - alert: ZeroTrustServiceTokenLeaked
+        expr: zerotrust_access_service_token_leak_reported == 1
+        labels: { severity: critical }
+        annotations:
+          summary: The secret for service token {{ $labels.name }} was reported as leaked
+
+      - alert: ZeroTrustGlobalDisconnectOn
+        expr: zerotrust_global_disconnect == 1
+        labels: { severity: critical }
+        annotations:
+          summary: Every WARP device is disconnected by the account-wide switch
+
+      - alert: ZeroTrustTestFailing
+        expr: zerotrust_dex_http_availability_percent < 90 or zerotrust_traceroute_availability < 90
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: DEX test {{ $labels.test_name }} availability is {{ $value | humanize }}%
+
+      - alert: ZeroTrustMagicWANTunnelUnhealthy
+        expr: zerotrust_magic_wan_tunnel_health < 0.75
+        for: 10m
+        labels: { severity: critical }
+        annotations:
+          summary: Magic WAN tunnel {{ $labels.name }} is unhealthy
+
+      - alert: ZeroTrustCollectorFailing
+        expr: zerotrust_exporter_collector_up == 0 and zerotrust_exporter_collector_permission_denied == 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: The exporter cannot collect {{ $labels.collector }}
+
+      - alert: ZeroTrustExporterRateLimited
+        expr: increase(zerotrust_exporter_api_rate_limited_total[15m]) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: Cloudflare is rate limiting the exporter. Raise INTERVAL.
+
+      # Change the job name if yours is different.
+      - alert: ZeroTrustExporterDown
+        expr: up{job="zerotrust"} == 0
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: Prometheus cannot reach the Zero Trust exporter
+
+      - alert: ZeroTrustPostureFailing
+        expr: sum by (account, rule) (zerotrust_device_posture_devices{result="fail"}) / (sum by (account, rule) (zerotrust_device_posture_devices) > 0) > 0.2
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanizePercentage }} of devices fail the posture check {{ $labels.rule }}'
+
+      - alert: ZeroTrustConnectorUnsupported
+        expr: time() - zerotrust_tunnel_connector_release_timestamp_seconds > 365 * 86400
+        for: 1h
+        labels: { severity: warning }
+        annotations:
+          summary: Tunnel {{ $labels.name }} runs cloudflared {{ $labels.version }}, which is over a year old
+
+      - alert: ZeroTrustLoginFailureSpike
+        expr: sum by (account) (increase(zerotrust_access_logins_total{result="failure"}[15m])) > 20
+        labels: { severity: warning }
+        annotations:
+          summary: '{{ $value | humanize }} failed Access logins in 15 minutes'
+
+      - alert: ZeroTrustLogsLost
+        expr: increase(zerotrust_logpush_uploads_total{result="lost"}[15m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: Logpush job {{ $labels.job_id }} lost logs

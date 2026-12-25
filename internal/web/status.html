@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zero Trust Exporter</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 1000px; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.4rem; margin-bottom: 0; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 0; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+  th, td { text-align: left; padding: .45rem .75rem .45rem 0; border-bottom: 1px solid #8884; vertical-align: top; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .detail { font-size: .85rem; opacity: .75; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Zero Trust Exporter</h1>
+<p>Version {{.Version}}. <a href="/metrics">Metrics</a>{{if .Demo}}. <strong>Demo mode: this data is made up.</strong>{{end}}</p>
+{{range .Accounts}}{{if $.Several}}<h2>{{.Account}}</h2>{{end}}
+<div class="wrap">
+<table>
+<thead><tr><th>Collector</th><th>Status</th><th class="num">Series</th><th>Last success</th></tr></thead>
+<tbody>
+{{range .States}}<tr>
+<td>{{.Name}}</td>
+<td>{{if not .Ran}}Waiting{{else if .Unavailable}}Not available<div class="detail">Not included in this account's plan</div>{{else if .Denied}}No permission<div class="detail">Needs {{.Permission}}</div>{{else if .Err}}Failing<div class="detail">{{.Err}}</div>{{else}}OK{{end}}</td>
+<td class="num">{{.Series}}</td>
+<td>{{ago .LastSuccess}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+{{end}}</body>
+</html>
