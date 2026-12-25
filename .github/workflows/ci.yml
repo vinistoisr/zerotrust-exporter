@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27'
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - name: Check that the dashboards match build.py
+        run: python3 examples/grafana/build.py && git diff --exit-code examples/grafana
+      - run: go test -race ./...
+
+  compose:
+    runs-on: ubuntu-latest
+    env:
+      DEMO: 'true'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker compose up --build --detach --wait --wait-timeout 180
+      - name: Check that the data reaches Prometheus and Grafana
+        run: |
+          retry() { for _ in $(seq 30); do "$@" && return; sleep 3; done; return 1; }
+          collected() { curl -fsS localhost:9184/metrics | grep '^zerotrust_tunnel_status'; }
+          scraped() { curl -fsS 'localhost:9090/api/v1/query?query=zerotrust_tunnel_status' | jq -e '.data.result | length > 0'; }
+          dashboards() { curl -fsS -u admin:admin 'localhost:3000/api/search?tag=zerotrust-exporter' | jq -e 'length == 4'; }
+          retry collected && retry scraped && retry dashboards
+      - if: failure()
+        run: docker compose logs

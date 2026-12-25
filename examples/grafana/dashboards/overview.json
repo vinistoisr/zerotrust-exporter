@@ -1,0 +1,1096 @@
+{
+  "uid": "zerotrust-overview",
+  "title": "Zero Trust: Overview",
+  "description": "What needs attention, and how much Zero Trust is being used.",
+  "tags": [
+    "cloudflare",
+    "zerotrust-exporter"
+  ],
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "1m",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "",
+  "links": [
+    {
+      "type": "dashboards",
+      "tags": [
+        "zerotrust-exporter"
+      ],
+      "title": "Zero Trust",
+      "asDropdown": false,
+      "includeVars": true,
+      "keepTime": true,
+      "targetBlank": false
+    }
+  ],
+  "annotations": {
+    "list": [
+      {
+        "name": "Changes",
+        "enable": true,
+        "hide": false,
+        "iconColor": "#e24d8b",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "expr": "sum by (product, action) (increase(zerotrust_account_audit_events_total{action!=\"view\",product=~\"access.*|gateway.*|cfd_tunnel|teamnet|warp.*|device.*|dlp.*|casb.*|dex.*|magic.*\",account=~\"$account\",instance=~\"$instance\"}[2m])) > 0",
+        "step": "60s",
+        "titleFormat": "{{action}} {{product}}",
+        "textFormat": "Someone changed Zero Trust settings. See the Cloudflare audit log.",
+        "useValueForTime": false
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "prometheus",
+        "refresh": 1,
+        "hide": 0,
+        "current": {}
+      },
+      {
+        "name": "account",
+        "label": "Account",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(zerotrust_exporter_collector_up, account)",
+          "refId": "account"
+        },
+        "definition": "label_values(zerotrust_exporter_collector_up, account)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      },
+      {
+        "name": "instance",
+        "label": "Exporter",
+        "type": "query",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "query": "label_values(zerotrust_exporter_collector_up, instance)",
+          "refId": "instance"
+        },
+        "definition": "label_values(zerotrust_exporter_collector_up, instance)",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Tunnel problems",
+      "description": "Tunnels that are down or degraded.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(count(zerotrust_tunnel_status{status=~\"down|degraded\",account=~\"$account\",instance=~\"$instance\"} == 1) or vector(0))",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "red"
+              }
+            ]
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "links": [
+        {
+          "title": "Connectivity",
+          "url": "/d/zerotrust-connectivity?${__url_time_range}&${account:queryparam}"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Next expiry",
+      "description": "Time until the next token or certificate expires. Expired ones are listed below.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 4,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "min((label_replace(zerotrust_access_service_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Service token\", \"\", \"\") or label_replace(zerotrust_access_mtls_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"mTLS certificate\", \"\", \"\") or label_replace(label_replace(zerotrust_access_saml_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"SAML certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_gateway_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Gateway certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_exporter_api_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"API token\", \"\", \"\"), \"name\", \"This exporter\", \"\", \"\")) > 0)",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "red"
+              },
+              {
+                "value": 604800,
+                "color": "orange"
+              },
+              {
+                "value": 2592000,
+                "color": "green"
+              }
+            ]
+          },
+          "decimals": 0,
+          "unit": "s",
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "links": [
+        {
+          "title": "Security",
+          "url": "/d/zerotrust-security?${__url_time_range}&${account:queryparam}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Collectors failing",
+      "description": "Collectors that should work but do not. Those your token or plan does not cover are not counted.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "(count(zerotrust_exporter_collector_up{account=~\"$account\",instance=~\"$instance\"} == 0 unless zerotrust_exporter_collector_permission_denied{account=~\"$account\",instance=~\"$instance\"} == 1) or vector(0))",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "value": null,
+                "color": "green"
+              },
+              {
+                "value": 1,
+                "color": "orange"
+              }
+            ]
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "links": [
+        {
+          "title": "Exporter",
+          "url": "/d/zerotrust-exporter?${__url_time_range}&${account:queryparam}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Connected devices",
+      "description": "Devices connected in the last 10 minutes.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(zerotrust_devices_by_status{status=\"connected\",account=~\"$account\",instance=~\"$instance\"})",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "links": [
+        {
+          "title": "Connectivity",
+          "url": "/d/zerotrust-connectivity?${__url_time_range}&${account:queryparam}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "stat",
+      "title": "DNS blocked",
+      "description": "Share of DNS queries blocked in the hour before each point.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(zerotrust_gateway_dns_queries_total{action=\"blocked\",account=~\"$account\",instance=~\"$instance\"}[1h])) / (sum(increase(zerotrust_gateway_dns_queries_total{account=~\"$account\",instance=~\"$instance\"}[1h])) > 0)",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "decimals": 1,
+          "unit": "percentunit",
+          "noValue": "None"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      },
+      "links": [
+        {
+          "title": "Security",
+          "url": "/d/zerotrust-security?${__url_time_range}&${account:queryparam}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "stat",
+      "title": "Seats used",
+      "description": "Users holding an Access or Gateway seat.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(zerotrust_seats_used{type=\"any\",account=~\"$account\",instance=~\"$instance\"})",
+          "legendFormat": ""
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No data"
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "center",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Needs attention",
+      "description": "Everything the exporter can see that someone should look at.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_tunnel_status{status=~\"down\",account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Tunnel is down\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_tunnel_status{status=\"degraded\",account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Tunnel is degraded\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace((label_replace(zerotrust_access_service_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Service token\", \"\", \"\") or label_replace(zerotrust_access_mtls_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"mTLS certificate\", \"\", \"\") or label_replace(label_replace(zerotrust_access_saml_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"SAML certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_gateway_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Gateway certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_exporter_api_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"API token\", \"\", \"\"), \"name\", \"This exporter\", \"\", \"\")) <= 0, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Has expired. Delete it if nothing uses it\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace((label_replace(zerotrust_access_service_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Service token\", \"\", \"\") or label_replace(zerotrust_access_mtls_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"mTLS certificate\", \"\", \"\") or label_replace(label_replace(zerotrust_access_saml_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"SAML certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_gateway_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Gateway certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_exporter_api_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"API token\", \"\", \"\"), \"name\", \"This exporter\", \"\", \"\")) > 0 < 604800, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Expires within 7 days\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace((label_replace(zerotrust_access_service_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Service token\", \"\", \"\") or label_replace(zerotrust_access_mtls_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"mTLS certificate\", \"\", \"\") or label_replace(label_replace(zerotrust_access_saml_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"SAML certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_gateway_certificate_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"Gateway certificate\", \"\", \"\"), \"name\", \"$1\", \"id\", \"(.+)\") or label_replace(label_replace(zerotrust_exporter_api_token_expiry_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} - time(), \"kind\", \"API token\", \"\", \"\"), \"name\", \"This exporter\", \"\", \"\")) >= 604800 < 2592000, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Expires within 30 days\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_access_service_token_leak_reported{account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Service token secret was leaked\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_global_disconnect{account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"All devices\", \"\", \"\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Disconnected by the account-wide switch\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(sum by (job_id) (increase(zerotrust_logpush_uploads_total{result=\"lost\",account=~\"$account\",instance=~\"$instance\"}[1h])) > 0, \"item\", \"Logpush job $1\", \"job_id\", \"(.+)\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Logs were lost in the last hour\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(sum by (severity) (zerotrust_casb_active_findings{severity=~\"high|critical\",account=~\"$account\",instance=~\"$instance\"}) > 0, \"item\", \"CASB, $1 severity\", \"severity\", \"(.+)\"), \"severity\", \"critical\", \"\", \"\"), \"issue\", \"Findings are open\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(sum by (rule) (zerotrust_device_posture_devices{result=\"fail\",account=~\"$account\",instance=~\"$instance\"}) > 0, \"item\", \"$1\", \"rule\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Devices fail this posture check\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_access_application_bypass{account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Anyone can bypass Access to this app\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(time() - zerotrust_tunnel_connector_release_timestamp_seconds{account=~\"$account\",instance=~\"$instance\"} > 31536000, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"cloudflared is over a year old, so unsupported\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_gateway_rule_warning{account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"name\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Gateway policy is misconfigured\", \"\", \"\")) or group by (severity, issue, item) (label_replace(label_replace(label_replace(zerotrust_exporter_collector_up{account=~\"$account\",instance=~\"$instance\"} == 0 unless zerotrust_exporter_collector_permission_denied{account=~\"$account\",instance=~\"$instance\"} == 1, \"item\", \"$1\", \"collector\", \"(.+)\"), \"severity\", \"warning\", \"\", \"\"), \"issue\", \"Exporter cannot collect this data\", \"\", \"\"))",
+          "legendFormat": "",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "custom": {
+            "filterable": false
+          },
+          "noValue": "Nothing needs attention"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Severity"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "type": "value",
+                    "options": {
+                      "critical": {
+                        "text": "Critical",
+                        "color": "red",
+                        "index": 0
+                      },
+                      "warning": {
+                        "text": "Warning",
+                        "color": "orange",
+                        "index": 1
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "What"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "sortBy": [
+          {
+            "displayName": "Severity",
+            "desc": false
+          }
+        ]
+      },
+      "transformations": [
+        {
+          "id": "filterFieldsByName",
+          "options": {
+            "include": {
+              "names": [
+                "severity",
+                "item",
+                "issue"
+              ]
+            }
+          }
+        },
+        {
+          "id": "organize",
+          "options": {
+            "indexByName": {
+              "severity": 0,
+              "item": 1,
+              "issue": 2
+            },
+            "renameByName": {
+              "severity": "Severity",
+              "item": "What",
+              "issue": "Why"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "geomap",
+      "title": "Where devices connect",
+      "description": "Cloudflare data centers your devices are connected to. Bigger circles have more devices.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 4,
+        "w": 12,
+        "h": 11
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (colo) (zerotrust_devices_by_colo{account=~\"$account\",instance=~\"$instance\"})",
+          "legendFormat": "",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#338ced"
+          },
+          "noValue": "No connected devices"
+        },
+        "overrides": []
+      },
+      "options": {
+        "view": {
+          "id": "coords",
+          "lat": 30,
+          "lon": -20,
+          "zoom": 1.6,
+          "allLayers": true
+        },
+        "controls": {
+          "showZoom": true,
+          "mouseWheelZoom": false,
+          "showAttribution": false
+        },
+        "tooltip": {
+          "mode": "details"
+        },
+        "basemap": {
+          "type": "geojson",
+          "name": "World",
+          "config": {
+            "src": "public/maps/countries.geojson",
+            "rules": [],
+            "style": {
+              "color": {
+                "fixed": "#7f8c9b"
+              },
+              "opacity": 0.18,
+              "size": {
+                "fixed": 1
+              },
+              "lineWidth": 1
+            }
+          }
+        },
+        "layers": [
+          {
+            "type": "markers",
+            "name": "Where devices connect",
+            "tooltip": true,
+            "location": {
+              "mode": "lookup",
+              "lookup": "colo",
+              "gazetteer": "public/gazetteer/airports.geojson"
+            },
+            "config": {
+              "showLegend": false,
+              "style": {
+                "color": {
+                  "fixed": "#338ced"
+                },
+                "opacity": 0.55,
+                "lineWidth": 1,
+                "size": {
+                  "field": "Value",
+                  "fixed": 8,
+                  "min": 6,
+                  "max": 30
+                },
+                "symbol": {
+                  "fixed": "img/icons/marker/circle.svg",
+                  "mode": "fixed"
+                },
+                "text": {
+                  "field": "colo",
+                  "mode": "field",
+                  "fixed": ""
+                },
+                "textConfig": {
+                  "fontSize": 12,
+                  "offsetX": 0,
+                  "offsetY": 0,
+                  "textAlign": "center",
+                  "textBaseline": "middle"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "DNS queries",
+      "description": "Sampled by Cloudflare on busy accounts, so treat as an estimate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (action) (rate(zerotrust_gateway_dns_queries_total{account=~\"$account\",instance=~\"$instance\"}[5m]))",
+          "legendFormat": "{{action}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 35,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "stacking": {
+              "mode": "normal"
+            },
+            "axisSoftMin": 0
+          },
+          "unit": "reqps",
+          "noValue": "No DNS queries through Gateway"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "allowed"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "blocked"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "overridden"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Logins",
+      "description": "Access logins in the hour before each point.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (result) (increase(zerotrust_access_logins_total{account=~\"$account\",instance=~\"$instance\"}[1h]))",
+          "legendFormat": "{{result}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 35,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "stacking": {
+              "mode": "normal"
+            },
+            "axisSoftMin": 0
+          },
+          "unit": "short",
+          "noValue": "No logins since the exporter started"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "success"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failure"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#e76624"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Private network traffic",
+      "description": "Traffic through Cloudflare Tunnel. Sampled by Cloudflare on busy accounts, so treat as an estimate.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 15,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (protocol) (rate(zerotrust_private_network_bytes_total{account=~\"$account\",instance=~\"$instance\"}[5m])) * 8",
+          "legendFormat": "{{protocol}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic-by-name"
+          },
+          "custom": {
+            "lineWidth": 2,
+            "fillOpacity": 35,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "showPoints": "never",
+            "spanNulls": 180000,
+            "stacking": {
+              "mode": "normal"
+            },
+            "axisSoftMin": 0
+          },
+          "unit": "bps",
+          "noValue": "No traffic from devices to private networks"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "tcp"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#338ced"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "udp"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#00a888"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 12,
+      "type": "state-timeline",
+      "title": "Tunnel status",
+      "description": "",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (name) (zerotrust_tunnel_status{status=\"healthy\",account=~\"$account\",instance=~\"$instance\"} * 3 or zerotrust_tunnel_status{status=\"degraded\",account=~\"$account\",instance=~\"$instance\"} * 2 or zerotrust_tunnel_status{status=\"down\",account=~\"$account\",instance=~\"$instance\"})",
+          "legendFormat": "{{name}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#8a8a8a"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "3": {
+                  "text": "Healthy",
+                  "color": "green",
+                  "index": 0
+                },
+                "2": {
+                  "text": "Degraded",
+                  "color": "orange",
+                  "index": 1
+                },
+                "1": {
+                  "text": "Down",
+                  "color": "red",
+                  "index": 2
+                },
+                "0": {
+                  "text": "Never used",
+                  "color": "#8a8a8a",
+                  "index": 3
+                }
+              }
+            }
+          ],
+          "custom": {
+            "lineWidth": 0,
+            "fillOpacity": 85
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "mergeValues": true,
+        "showValue": "auto",
+        "rowHeight": 0.85,
+        "legend": {
+          "showLegend": true,
+          "placement": "bottom",
+          "displayMode": "list"
+        },
+        "tooltip": {
+          "mode": "single"
+        }
+      }
+    }
+  ]
+}

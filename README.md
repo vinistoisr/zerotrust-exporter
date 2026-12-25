@@ -1,143 +1,138 @@
 # Zero Trust Exporter
 
-Zero Trust Exporter is a Prometheus exporter written in Go that collects and exposes metrics from Cloudflare's Zero Trust API. It is designed to provide visibility into devices, users, and tunnels managed by Cloudflare Zero Trust.
+A Prometheus exporter for Cloudflare Zero Trust, with dashboards and alerts included.
 
-![zt_screenshot](https://github.com/vinistoisr/zerotrust-exporter/assets/36953653/2fb37d62-d731-4ddc-a61a-726db326ec23)
+Cloudflare's own [Prometheus exporter](https://github.com/cloudflare/cloudflare-prometheus-exporter) covers zones, Workers and Magic Transit. This one covers the Zero Trust side, so you can run both.
 
-## Features
+![The Grafana dashboard, showing demo data](docs/dashboard.png)
 
-- Collects metrics for devices, users, tunnels, and dex tests from Cloudflare Zero Trust API
-- Provides detailed scrape duration and API call metrics
-- Supports both command-line flags and environment variables for configuration
-- Docker support for containerized deployments
-- Leverages Go Routines for concurrent API calls
-- Independent metrics collection for devices, users, tunnels, and dex tests enabled by flags
-- Debug mode for verbose logging
-- Customizable listening interface and port
-- Exposes metrics in Prometheus compatible format
-- Designed to be extendable for additional metrics upon feature request
+> **How v2 was tested:** every collector has been run against one live account, in December 2026, except four that need Magic WAN or the PII permission. That account had no connected devices or Gateway traffic, so those metrics are checked against Cloudflare's live schema and simulated data only.
 
-## Go Libraries Used
+## What you can see
 
-- [VictoriaMetrics/metrics](https://github.com/VictoriaMetrics/metrics) - Metrics library for Prometheus.
-- [cloudflare/cloudflare-go](https://github.com/cloudflare/cloudflare-go) - Cloudflare API client for Go.
+- **Tunnels:** healthy, degraded, down or inactive, with connections, replicas, private network traffic and `cloudflared` versions that are out of support
+- **Devices:** who is connected and from where, latency and packet loss, posture check results, and when each device was last seen
+- **Users:** seats in use, so you can see when you are close to your plan's limit
+- **Access:** logins by result, country, application and identity provider, and applications anyone can bypass
+- **Expiry dates:** service tokens, mTLS, SAML and Gateway certificates, and the exporter's own token
+- **Gateway:** DNS queries, HTTP requests and network sessions, allowed and blocked, by category, location and policy, plus browser isolation and policy speed
+- **Shadow IT:** applications people use, by review status
+- **DEX:** HTTP and traceroute test results, including the slowest 5% of devices
+- **Security:** CASB findings, users by risk level, and changes made to your Cloudflare account
+- **Logpush:** uploads delivered, retried and lost
+- **Magic WAN:** tunnel health, traffic and connector heartbeats
 
-Note: Not all API endpoints used are available in the official Cloudflare API client. The exporter uses the official client for most API calls and makes direct HTTP requests for unsupported endpoints. These unsupported endpoints are marked as beta directly in the API responses:
+See [docs/METRICS.md](docs/METRICS.md) for every metric.
 
-```json
-  "messages": [
-    {
-      "code": 1000,
-      "message": "API in beta: expect breaking changes."
-    }]
+## Try it without an account
+
+Demo mode serves made-up data. This starts the exporter with Prometheus, Grafana and four ready-made dashboards:
+
+```sh
+git clone https://github.com/vinistoisr/zerotrust-exporter.git
+cd zerotrust-exporter
+DEMO=true docker compose up --build
 ```
 
-This project will aim to use the official client for all API calls once the endpoints are implemented.
+In PowerShell, use `$env:DEMO="true"; docker compose up --build`.
 
-Please report any issues or bugs you encounter while using this exporter. Contributions are welcome!
+Open http://localhost:3000 and sign in with `admin` / `admin`.
 
-## Metrics Collected
+## Set it up
 
-| Metric Name                                          | Description                                     | Labels                                     | Type      |
-| ---------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ | --------- |
-| `zerotrust_exporter_up`                              | Exporter up status                              | -                                          | Gauge     |
-| `zerotrust_exporter_scrape_duration_seconds`         | Duration of the scrape in seconds               | -                                          | Histogram |
-| `zerotrust_exporter_api_calls_total`                 | Total number of API calls made                  | -                                          | Counter   |
-| `zerotrust_exporter_api_errors_total`                | Total number of API errors encountered          | -                                          | Counter   |
-| `zerotrust_devices_up`                           | Device up status                                     | device_type, id, ip, user_id, user_email, name | Gauge     |
-| `zerotrust_users_up`                                  | User up status                                   | email, id, gateway_seat, access_seat         | Gauge     |
-| `zerotrust_tunnels_up`                           | Tunnel status                                      | id, name                                        | Gauge     |
-| `zerotrust_traceroute_rtt`                           | Traceroute round-trip time                      | test_id, test_name                          | Gauge     |
-| `zerotrust_traceroute_packet_loss`                  | Traceroute packet loss                          | test_id, test_name                           | Gauge     |
-| `zerotrust_traceroute_hops`                         | Traceroute hop count                            | test_id, test_name               | Gauge     |
-| `zerotrust_traceroute_availability`                 | Traceroute availability                         | test_id, test_name                          | Gauge     |
-| `zerotrust_dex_test_1h_avg_ms`                     | DEX test average latency over the last hour     | test_id, test_name, description, host, kind   |  Gauge     |
+### 1. Create a token
 
-## Configuration
+[Open Cloudflare with the permissions filled in](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22teams%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22argotunnel%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_analytics%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%5D&accountId=%2A&zoneId=all&name=Zero%20Trust%20Exporter), check them against this table, choose your account and create the token.
 
-If deploying under docker, please pass the Environment Variables or use a .Env file.
+| Account permission | Access | Used for |
+| --- | --- | --- |
+| Zero Trust | Read | Devices, posture, users, Access, Gateway policies, DEX, CASB |
+| Cloudflare Tunnel | Read | Tunnels |
+| Account Analytics | Read | Logins, Gateway activity, shadow IT, connection quality, account changes, Logpush, Magic WAN |
+| Account Settings | Read | Optional: finds your account, so you can leave out `ACCOUNT_ID` |
+| Magic WAN | Read | Optional: connector heartbeats |
+| Zero Trust: PII | Read | Optional: users by risk level |
 
-If deploying on the command line, you can pass the flags directly or use environment variables.
+Every permission is read-only. Anything the token cannot read, or your plan does not include, is skipped, and the rest still works.
 
-| Environment Variable      | Command-Line Flag | Description                    | Default Value | Required?         |
-| ------------- | ------------- | ---------------------------------------------- | ------------- | -------------     |
-| `API_KEY`     | `-apikey`     | Cloudflare API key (required)                  | -             | Required          |
-| `ACCOUNT_ID`  | `-accountid`  | Cloudflare account ID (required)               | -             | Required          |
-| `DEBUG`       | `-debug`      | Enable debug mode (true/false)                 | false         | Optional          |
-| `DEVICES`     | `-devices`    | Enable devices metrics (true/false)            | false         | Optional          |
-| `USERS`       | `-users`      | Enable users metrics (true/false)              | false         | Optional          |
-| `TUNNELS`     | `-tunnels`    | Enable tunnels metrics (true/false)            | false         | Optional          |
-| `DEX`         | `-dex`        | Enable dex test metrics (true/false)           | false         | Optional          |
-| `INTERFACE`   | `-interface`  | Listening interface (default: any)             | ""            | Optional          |
-| `PORT`        | `-port`       | Listening port (default: 9184)                 | 9184          | Optional          |
-| `FLAG`        | `-flag`       | Command line flag equivalent                   | -             | -                 |
+### 2. Check it
 
-## Usage
+```sh
+docker run --rm -e API_KEY=your_token ghcr.io/vinistoisr/zerotrust-exporter:2 check
+```
 
-### Docker Deployment
+This lists each collector with its result, and names the permission it needs if one is missing. If it cannot find your account, add `-e ACCOUNT_ID=your_account_id`. The ID is the 32-character code after `dash.cloudflare.com/` in your browser's address bar.
 
-1. Build the Docker image:
+### 3. Run it
 
-    ```sh
-    docker build -t zerotrust-exporter .
-    ```
+```sh
+docker run -d --name zerotrust-exporter -p 9184:9184 -e API_KEY=your_token ghcr.io/vinistoisr/zerotrust-exporter:2
+```
 
-2. Run the Docker container:
+Or, for the full stack, copy `.env.example` to `.env`, add your token and run `docker compose up --build`.
 
-    ```sh
-    docker run -d -p 9184:9184 --env-file .env zerotrust-exporter
-    ```
+Without Docker, download a binary from the [releases page](https://github.com/vinistoisr/zerotrust-exporter/releases) or run `go install github.com/vinistoisr/zerotrust-exporter/v2@latest`.
 
-or, pull from the github container registry:
+### 4. Connect Prometheus and Grafana
 
-    ```sh
-    docker pull ghcr.io/vinistoisr/zerotrust-exporter:latest
-    docker run -d -p 9184:9184 --env-file .env vinistoisr/zerotrust-exporter
-    ```
+```yaml
+scrape_configs:
+  - job_name: zerotrust
+    static_configs:
+      - targets: ["localhost:9184"]
+```
 
-### Running Locally
+Import the files in [examples/grafana/dashboards](examples/grafana/dashboards) into Grafana. They link to each other:
 
-1. Clone the repository:
+- **Overview:** what needs attention, where devices connect, and activity
+- **Connectivity:** tunnels, device connection quality, DEX and Magic WAN
+- **Security:** logins on a map, blocked traffic, posture, shadow IT and account changes
+- **Exporter:** collector health and API use
 
-    ```sh
-    git clone https://github.com/yourusername/zerotrust-exporter.git
-    cd zerotrust-exporter
-    ```
+Changes to your Zero Trust settings are marked on every graph. The mark appears about 5 to 10 minutes after the change, because Cloudflare reports it late. The dashboards were made with Grafana 13. To change them, edit and run [build.py](examples/grafana/build.py).
 
-2. Set up environment variables in a `.env` file or export them directly:
+See [examples/alerts.yml](examples/alerts.yml) for alerts.
 
-    ```plaintext
-    API_KEY=your_api_key
-    ACCOUNT_ID=your_account_id
-    DEBUG=true
-    DEVICES=true
-    USERS=true
-    TUNNELS=true
-    DEX=true
-    INTERFACE=0.0.0.0
-    PORT=9184
-    ```
+http://localhost:9184 shows the state of each collector.
 
-3. Run the exporter:
+## Settings
 
-    ```sh
-    go run .
-    ```
+Set these as environment variables, or as flags in lower case with dashes, such as `-device-health`.
 
-### Building and Running with Go
+| Variable | Default | Description |
+| --- | --- | --- |
+| `API_KEY` | | Cloudflare API token. `CLOUDFLARE_API_TOKEN` also works. Required unless `DEMO` is on. |
+| `API_KEY_FILE` | | Read the token from this file instead, for Docker or Kubernetes secrets |
+| `ACCOUNT_ID` | found automatically | Needed if the token cannot list accounts, or can list more than one. Separate several with commas. |
+| `TUNNELS`, `DEVICES`, `USERS`, `ACCESS`, `GATEWAY`, `DEX`, `CASB`, `RISK`, `AUDIT`, `LOGPUSH` | `true` | Turn a group of collectors on or off. `GATEWAY` includes shadow IT and browser isolation, and `AUDIT` counts changes to your account. |
+| `MWAN` | `false` | Collect Magic WAN |
+| `PERSONAL_DATA` | `true` | Include series that name individual users and devices. When `false`, only totals are exported for them. |
+| `DEVICE_HEALTH` | `false` | Add CPU, memory, disk, battery and Wi-Fi for each connected device |
+| `INTERVAL` | `60s` | How often to refresh fast-changing data. Slower data uses a multiple of this. |
+| `ANALYTICS_DELAY` | `5m` | How far behind now to read analytics, which take time to fill in |
+| `INTERFACE`, `PORT` | all, `9184` | Where to listen |
+| `DEBUG` | `false` | Log more detail |
+| `DEMO` | `false` | Serve made-up data |
 
-1. Build the Go binary:
+The flags for `API_KEY` and `ACCOUNT_ID` are `-apikey` and `-accountid`. Prefer the variable for the token, because other users of the machine can see flags.
 
-    ```sh
-    go build -o zerotrust-exporter .
-    ```
+## Good to know
 
-2. Run the binary:
+- **Metrics can identify people.** By default they include user emails and device names, and the exporter has no login. Keep port 9184 private, or set `PERSONAL_DATA=false`.
+- **Scrapes are instant.** Cloudflare is polled in the background, so scraping more often does not use more of your API limit. If a collector keeps failing, its metrics are removed after three missed refreshes (five minutes at the least) instead of showing old values.
+- **Activity counts are estimates on busy accounts,** because Cloudflare samples its analytics. They start from zero when the exporter restarts, so use `rate()` or `increase()`.
+- **Several accounts work with one token.** Every series then gets an `account` label. With more than four, data is refreshed less often to stay within Cloudflare's limits.
 
-    ```sh
-    ./zerotrust-exporter -apikey=your_api_key -accountid=your_account_id -debug=true -devices=true -users=true -tunnels=true -dex=true -interface=0.0.0.0 -port=9184
-    ```
+## Upgrading from v1
+
+v1 settings and metric names still work. See [docs/UPGRADING.md](docs/UPGRADING.md) for what changed.
+
+## Contributing
+
+Issues and pull requests are welcome. Run `go test ./...` before you send one, and `go run . -list-metrics > docs/METRICS.md` if you change a metric. The dashboards are made by `examples/grafana/build.py`, so change that file and run it.
+
+v2 builds on ideas from [@maniack](https://github.com/maniack), whose pull request introduced Magic WAN metrics and fixed several crashes, and [@ferrandinand](https://github.com/ferrandinand), whose fork introduced the smaller non-root Docker image and the newer devices endpoint.
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+MIT. See [LICENSE](LICENSE).
