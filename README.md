@@ -4,7 +4,7 @@ A Prometheus exporter for Cloudflare Zero Trust, with dashboards and alerts incl
 
 Cloudflare's own [Prometheus exporter](https://github.com/cloudflare/cloudflare-prometheus-exporter) covers zones, Workers and Magic Transit. This one covers the Zero Trust side, so you can run both.
 
-![The Grafana dashboard, showing demo data](docs/dashboard.png)
+![The Overview dashboard: problems to fix, where devices connect, and activity](docs/dashboard.png)
 
 > **How v2 was tested:** every collector has been run against one live account, in December 2026, except four that need Magic WAN or the PII permission. That account had no connected devices or Gateway traffic, so those metrics are checked against Cloudflare's live schema and simulated data only.
 
@@ -23,6 +23,25 @@ Cloudflare's own [Prometheus exporter](https://github.com/cloudflare/cloudflare-
 - **Magic WAN:** tunnel health, traffic and connector heartbeats
 
 See [docs/METRICS.md](docs/METRICS.md) for every metric.
+
+## Dashboards
+
+Four Grafana dashboards are included. They link to each other. The Overview is at the top of this page. Select an image to enlarge it. All of them show demo data.
+
+<table>
+  <tr>
+    <td width="50%" valign="top"><b>Connectivity:</b> tunnels, device connection quality, DEX and Magic WAN<br><br><a href="docs/connectivity.png"><img src="docs/connectivity.png" alt="Connectivity dashboard: tunnel status, connector versions, device latency and packet loss"></a></td>
+    <td width="50%" valign="top"><b>Security:</b> logins, blocked traffic, posture, shadow IT and account changes<br><br><a href="docs/security.png"><img src="docs/security.png" alt="Security dashboard: logins on a map, failed logins, expiring tokens and blocked DNS queries"></a></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Exporter:</b> collector health and API use<br><br><a href="docs/exporter.png"><img src="docs/exporter.png" alt="Exporter dashboard: the state of each collector and Cloudflare API calls"></a></td>
+    <td valign="top"><b>Status page:</b> built into the exporter, no Grafana needed<br><br><a href="docs/status.png"><img src="docs/status.png" alt="Status page: each collector with its state and last refresh"></a></td>
+  </tr>
+</table>
+
+Changes to your Zero Trust settings are marked on every graph. The mark appears about 5 to 10 minutes after the change, because Cloudflare reports it late.
+
+There are also [15 alert rules](examples/alerts.yml) for problems such as a tunnel going down, a token about to expire, or a rise in failed logins.
 
 ## Try it without an account
 
@@ -82,16 +101,7 @@ scrape_configs:
       - targets: ["localhost:9184"]
 ```
 
-Import the files in [examples/grafana/dashboards](examples/grafana/dashboards) into Grafana. They link to each other:
-
-- **Overview:** what needs attention, where devices connect, and activity
-- **Connectivity:** tunnels, device connection quality, DEX and Magic WAN
-- **Security:** logins on a map, blocked traffic, posture, shadow IT and account changes
-- **Exporter:** collector health and API use
-
-Changes to your Zero Trust settings are marked on every graph. The mark appears about 5 to 10 minutes after the change, because Cloudflare reports it late. The dashboards were made with Grafana 13. To change them, edit and run [build.py](examples/grafana/build.py).
-
-See [examples/alerts.yml](examples/alerts.yml) for alerts.
+Import the files in [examples/grafana/dashboards](examples/grafana/dashboards) into Grafana. They were made with Grafana 13. To change them, edit and run [build.py](examples/grafana/build.py). For alerts, add [examples/alerts.yml](examples/alerts.yml) to Prometheus.
 
 http://localhost:9184 shows the state of each collector.
 
