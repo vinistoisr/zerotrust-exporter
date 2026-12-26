@@ -1109,7 +1109,7 @@
       "id": 14,
       "type": "bargauge",
       "title": "Internet provider",
-      "description": "Hidden when PERSONAL_DATA is false.",
+      "description": "Needs PERSONAL_DATA=true.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"

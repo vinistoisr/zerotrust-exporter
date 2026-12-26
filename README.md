@@ -6,12 +6,12 @@ Cloudflare's own [Prometheus exporter](https://github.com/cloudflare/cloudflare-
 
 ![The Overview dashboard: problems to fix, where devices connect, and activity](docs/dashboard.png)
 
-> **How v2 was tested:** every collector has been run against one live account, in December 2026, except four that need Magic WAN or the PII permission. That account had no connected devices or Gateway traffic, so those metrics are checked against Cloudflare's live schema and simulated data only.
+> **How v2 was tested:** in December 2026, against one live account with one connected Linux device. Totals for Gateway DNS, web and network traffic matched Cloudflare's own figures, and device, posture and DEX web test results came through. Not yet seen with real data: Magic WAN and user risk scores, which need Cloudflare's Enterprise plan, DEX traceroutes, browser isolation, shadow IT, private network traffic and Logpush. Those are checked against simulated data only.
 
 ## What you can see
 
 - **Tunnels:** healthy, degraded, down or inactive, with connections, replicas, private network traffic and `cloudflared` versions that are out of support
-- **Devices:** who is connected and from where, latency and packet loss, posture check results, and when each device was last seen
+- **Devices:** how many are connected and from where, latency and packet loss, and posture check results. With `PERSONAL_DATA` on, also who is connected and when each device was last seen
 - **Users:** seats in use, so you can see when you are close to your plan's limit
 - **Access:** logins by result, country, application and identity provider, and applications anyone can bypass
 - **Expiry dates:** service tokens, mTLS, SAML and Gateway certificates, and the exporter's own token
@@ -116,8 +116,8 @@ Set these as environment variables, or as flags in lower case with dashes, such 
 | `ACCOUNT_ID` | found automatically | Needed if the token cannot list accounts, or can list more than one. Separate several with commas. |
 | `TUNNELS`, `DEVICES`, `USERS`, `ACCESS`, `GATEWAY`, `DEX`, `CASB`, `RISK`, `AUDIT`, `LOGPUSH` | `true` | Turn a group of collectors on or off. `GATEWAY` includes shadow IT and browser isolation, and `AUDIT` counts changes to your account. |
 | `MWAN` | `false` | Collect Magic WAN |
-| `PERSONAL_DATA` | `true` | Include series that name individual users and devices. When `false`, only totals are exported for them. |
-| `DEVICE_HEALTH` | `false` | Add CPU, memory, disk, battery and Wi-Fi for each connected device |
+| `PERSONAL_DATA` | `false` | Include series that name individual users and devices, and internet providers. Otherwise only totals are exported. Setting `DEVICES` or `USERS` to `true` also turns this on, as in v1, unless this is `false`. On in the demo. |
+| `DEVICE_HEALTH` | `false` | Add CPU, memory, disk, battery and Wi-Fi for each connected device. Needs `PERSONAL_DATA`. |
 | `INTERVAL` | `60s` | How often to refresh fast-changing data. Slower data uses a multiple of this. |
 | `ANALYTICS_DELAY` | `5m` | How far behind now to read analytics, which take time to fill in |
 | `INTERFACE`, `PORT` | all, `9184` | Where to listen |
@@ -128,7 +128,7 @@ The flags for `API_KEY` and `ACCOUNT_ID` are `-apikey` and `-accountid`. Prefer 
 
 ## Good to know
 
-- **Metrics can identify people.** By default they include user emails and device names, and the exporter has no login. Keep port 9184 private, or set `PERSONAL_DATA=false`.
+- **Metrics can identify people.** User emails and device names are left out unless you set `PERSONAL_DATA=true`, or turn on `DEVICES` or `USERS` yourself. v2.0.0 included them by default. The exporter has no login, so keep port 9184 private either way.
 - **Scrapes are instant.** Cloudflare is polled in the background, so scraping more often does not use more of your API limit. If a collector keeps failing, its metrics are removed after three missed refreshes (five minutes at the least) instead of showing old values.
 - **Activity counts are estimates on busy accounts,** because Cloudflare samples its analytics. They start from zero when the exporter restarts, so use `rate()` or `increase()`.
 - **Several accounts work with one token.** Every series then gets an `account` label. With more than four, data is refreshed less often to stay within Cloudflare's limits.

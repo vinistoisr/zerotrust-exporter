@@ -6,7 +6,9 @@ Your v1 environment variables, flags and dashboards keep working. What changes:
 
 Tunnels, devices, users and DEX were off unless you turned them on. They are now on, along with Access, Gateway, CASB, user risk, account changes and Logpush. Turn any of them off with, for example, `GATEWAY=false`. A collector your token has no permission for is skipped and reported, and does not affect the others.
 
-**This adds user emails and device names to your metrics,** which v1 only did if you turned on `DEVICES` or `USERS`. To leave them out, set `PERSONAL_DATA=false`.
+User emails and device names are left out unless you ask for them. If you already set `DEVICES=true` or `USERS=true`, they are included, as in v1. Otherwise, set `PERSONAL_DATA=true` to add them, or `PERSONAL_DATA=false` to always leave them out.
+
+**v2.0.0 was different:** it included them by default. If you started with v2.0.0 and want to keep them, set `PERSONAL_DATA=true` when you update.
 
 ## Metrics
 

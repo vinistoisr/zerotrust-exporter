@@ -314,7 +314,7 @@ def connectivity():
     d.bars("Platform", "sum by (platform) (zerotrust_devices_by_platform)", "platform", 6, empty="None")
     d.bars("Client version", "sum by (version) (zerotrust_devices_by_version)", "version", 6, top=10, empty="None")
     d.bars("Connection", "sum by (type) (zerotrust_devices_by_connection_type)", "type", 6, empty="None")
-    d.bars("Internet provider", "sum by (isp) (zerotrust_devices_by_isp)", "isp", 6, "Hidden when PERSONAL_DATA is false.", top=10, empty="None")
+    d.bars("Internet provider", "sum by (isp) (zerotrust_devices_by_isp)", "isp", 6, "Needs PERSONAL_DATA=true.", top=10, empty="None")
     d.row("Digital Experience Monitoring")
     d.graph("HTTP test fetch time, slowest 5%", [('max by (test_name) (zerotrust_dex_http_fetch_quantile_ms{quantile="0.95"})', "{{test_name}}")], 12,
             "Across every device that ran the test.", "ms", palette=True, empty="No HTTP test results")

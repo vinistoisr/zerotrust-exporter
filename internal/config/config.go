@@ -142,7 +142,7 @@ func Load(args []string, getenv func(string) string, output io.Writer) (*Config,
 	fs.BoolVar(&c.Debug, "debug", envBool("DEBUG", false), "log more detail")
 	fs.DurationVar(&c.Interval, "interval", envDuration("INTERVAL", time.Minute), "how often to refresh fast-changing data")
 	fs.DurationVar(&c.AnalyticsDelay, "analytics-delay", envDuration("ANALYTICS_DELAY", 5*time.Minute), "how far behind now to read analytics, which take time to fill in")
-	fs.BoolVar(&c.PersonalData, "personal-data", envBool("PERSONAL_DATA", true), "include series that name individual users and devices")
+	fs.BoolVar(&c.PersonalData, "personal-data", envBool("PERSONAL_DATA", false), "include series that name individual users and devices (on by default if -devices or -users is turned on explicitly, as in v1, and in the demo)")
 	fs.BoolVar(&c.DeviceHealth, "device-health", envBool("DEVICE_HEALTH", false), "include CPU, memory, disk, battery and Wi-Fi for each device")
 	fs.BoolVar(&c.Demo, "demo", envBool("DEMO", false), "serve made-up data, with no Cloudflare account needed")
 	fs.BoolVar(&c.ListMetrics, "list-metrics", false, "print the metric reference as Markdown and exit")
@@ -177,8 +177,14 @@ func Load(args []string, getenv func(string) string, output io.Writer) (*Config,
 	if c.AnalyticsDelay < 0 || c.AnalyticsDelay > time.Hour {
 		errs = append(errs, fmt.Errorf("analytics delay must be between 0 and 1h, got %s", c.AnalyticsDelay))
 	}
-	if c.Demo && !c.groupSet(fs, getenv, "mwan") {
+	if c.Demo && !isSet(fs, env, "mwan") {
 		*c.groups["mwan"] = true // show everything in the demo
+	}
+	if !isSet(fs, env, "personal-data") {
+		// In v1, turning on devices or users is what exported names and emails,
+		// so asking for either still does. Their v2 defaults do not count.
+		asked := func(group string) bool { return c.Enabled(group) && isSet(fs, env, group) }
+		c.PersonalData = c.Demo || asked("devices") || asked("users")
 	}
 	if c.APIKey == "" && !c.Demo && !c.ListMetrics && !c.Version {
 		errs = append(errs, errors.New("no Cloudflare API token: set API_KEY, or try -demo to look around without one"))
@@ -186,8 +192,10 @@ func Load(args []string, getenv func(string) string, output io.Writer) (*Config,
 	return c, errors.Join(errs...)
 }
 
-func (c *Config) groupSet(fs *flag.FlagSet, getenv func(string) string, name string) bool {
-	set := getenv(strings.ToUpper(name)) != ""
+// isSet reports whether a setting was given as a variable or a flag, rather
+// than left at its default.
+func isSet(fs *flag.FlagSet, env func(...string) string, name string) bool {
+	set := env(strings.ToUpper(strings.ReplaceAll(name, "-", "_"))) != ""
 	fs.Visit(func(f *flag.Flag) { set = set || f.Name == name })
 	return set
 }

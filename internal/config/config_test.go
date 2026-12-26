@@ -30,6 +30,40 @@ func TestV1SettingsStillWork(t *testing.T) {
 	}
 }
 
+func TestPersonalDataIsOptIn(t *testing.T) {
+	for _, tc := range []struct {
+		env  map[string]string
+		args []string
+		want bool
+	}{
+		{want: false},
+		{env: map[string]string{"DEVICES": "", "USERS": ""}, want: false},
+		{env: map[string]string{"DEVICES": "false", "USERS": "false"}, want: false},
+		{env: map[string]string{"DEVICE_HEALTH": "true"}, want: false},
+		{env: map[string]string{"PERSONAL_DATA": "true"}, want: true},
+		{args: []string{"-personal-data"}, want: true},
+		// v1 settings that exported names and emails still do.
+		{env: map[string]string{"DEVICES": "true"}, want: true},
+		{env: map[string]string{"USERS": "true"}, want: true},
+		{args: []string{"-users"}, want: true},
+		{env: map[string]string{"DEVICES": "true"}, args: []string{"-devices=false"}, want: false},
+		// The demo has no real people in it.
+		{env: map[string]string{"DEMO": "true"}, want: true},
+		// PERSONAL_DATA always wins.
+		{env: map[string]string{"PERSONAL_DATA": "false", "DEVICES": "true", "DEMO": "true"}, want: false},
+		{env: map[string]string{"USERS": "true"}, args: []string{"-personal-data=false"}, want: false},
+	} {
+		env := map[string]string{"API_KEY": "k"}
+		for k, v := range tc.env {
+			env[k] = v
+		}
+		c, _, err := load(env, tc.args...)
+		if err != nil || c.PersonalData != tc.want {
+			t.Errorf("%v %v: personal data = %v, want %v (%v)", tc.env, tc.args, c.PersonalData, tc.want, err)
+		}
+	}
+}
+
 func TestMistakesAreAllReported(t *testing.T) {
 	_, _, err := load(map[string]string{"DEX": "yes please", "PORT": "x", "INTERVAL": "60"})
 	for _, want := range []string{"DEX", "PORT", "INTERVAL", "API_KEY"} {

@@ -45,14 +45,14 @@ var (
 
 // Devices.
 var (
-	DevicesUp         = gauge(gDevices, "zerotrust_devices_up", "1 for each device connected in the last 10 minutes. Disconnected devices have no series.", "device_id", "device_name", "user_email", "colo", "mode", "platform", "version")
+	DevicesUp         = gauge(gDevices, "zerotrust_devices_up", "1 for each device connected in the last 10 minutes. Disconnected devices have no series. Needs PERSONAL_DATA.", "device_id", "device_name", "user_email", "colo", "mode", "platform", "version")
 	DevicesByStatus   = gauge(gDevices, "zerotrust_devices_by_status", "Devices seen in the last 10 minutes, by connection status.", "status")
 	DevicesByMode     = gauge(gDevices, "zerotrust_devices_by_mode", "Devices seen in the last 10 minutes, by client mode.", "mode")
 	DevicesByPlatform = gauge(gDevices, "zerotrust_devices_by_platform", "Devices seen in the last 10 minutes, by platform.", "platform")
 	DevicesByVersion  = gauge(gDevices, "zerotrust_devices_by_version", "Devices seen in the last 10 minutes, by client version.", "version")
 	DevicesByColo     = gauge(gDevices, "zerotrust_devices_by_colo", "Devices seen in the last 10 minutes, by Cloudflare data center.", "colo")
 	DevicesRegistered = gauge(gDevices, "zerotrust_devices_registered", "Devices with an active registration, by operating system.", "device_type")
-	DeviceLastSeen    = gauge(gDevices, "zerotrust_device_last_seen_timestamp_seconds", "Unix time a registered device was last seen.", "device_id", "device_name", "device_type")
+	DeviceLastSeen    = gauge(gDevices, "zerotrust_device_last_seen_timestamp_seconds", "Unix time a registered device was last seen. Needs PERSONAL_DATA.", "device_id", "device_name", "device_type")
 	GlobalDisconnect  = gauge(gDevices, "zerotrust_global_disconnect", "1 if the account-wide switch that disconnects every device is on.")
 
 	PostureDevices = gauge(gDevices, "zerotrust_device_posture_devices", "Devices by their latest result for each posture check, over the last 24 hours.", "rule", "type", "result")
@@ -61,20 +61,20 @@ var (
 	DevicesLoss         = gauge(gDevices, "zerotrust_devices_tunnel_loss_percent", "Device tunnel packet loss across connected devices, at the given quantile.", "quantile")
 	DevicesByConnection = gauge(gDevices, "zerotrust_devices_by_connection_type", "Connected devices, by network connection such as Wi-Fi or Ethernet.", "type")
 	DevicesByProtocol   = gauge(gDevices, "zerotrust_devices_by_tunnel_protocol", "Connected devices, by tunnel protocol.", "protocol")
-	DevicesByISP        = gauge(gDevices, "zerotrust_devices_by_isp", "Connected devices, by internet provider and its country.", "isp", "country")
+	DevicesByISP        = gauge(gDevices, "zerotrust_devices_by_isp", "Connected devices, by internet provider and its country. Needs PERSONAL_DATA.", "isp", "country")
 	DevicesBySetting    = gauge(gDevices, "zerotrust_devices_by_setting", "Connected devices, by the value of a protection setting: firewall, always_on or switch_locked.", "setting", "value")
 	ClientEvents        = counter(gDevices, "zerotrust_device_client_events_total", "Events reported by the device client since the exporter started.", "event", "level")
 
-	DeviceCPU     = gauge(gDevices, "zerotrust_device_cpu_percent", "Device CPU use. Needs DEVICE_HEALTH.", "device_id", "device_name")
-	DeviceRAM     = gauge(gDevices, "zerotrust_device_memory_percent", "Device memory use. Needs DEVICE_HEALTH.", "device_id", "device_name")
-	DeviceDisk    = gauge(gDevices, "zerotrust_device_disk_percent", "Device disk use. Needs DEVICE_HEALTH.", "device_id", "device_name")
-	DeviceBattery = gauge(gDevices, "zerotrust_device_battery_percent", "Device battery level. Needs DEVICE_HEALTH.", "device_id", "device_name")
-	DeviceWifi    = gauge(gDevices, "zerotrust_device_wifi_strength_dbm", "Device Wi-Fi signal strength. Needs DEVICE_HEALTH.", "device_id", "device_name")
+	DeviceCPU     = gauge(gDevices, "zerotrust_device_cpu_percent", "Device CPU use. Needs DEVICE_HEALTH and PERSONAL_DATA.", "device_id", "device_name")
+	DeviceRAM     = gauge(gDevices, "zerotrust_device_memory_percent", "Device memory use. Needs DEVICE_HEALTH and PERSONAL_DATA.", "device_id", "device_name")
+	DeviceDisk    = gauge(gDevices, "zerotrust_device_disk_percent", "Device disk use. Needs DEVICE_HEALTH and PERSONAL_DATA.", "device_id", "device_name")
+	DeviceBattery = gauge(gDevices, "zerotrust_device_battery_percent", "Device battery level. Needs DEVICE_HEALTH and PERSONAL_DATA.", "device_id", "device_name")
+	DeviceWifi    = gauge(gDevices, "zerotrust_device_wifi_strength_dbm", "Device Wi-Fi signal strength. Needs DEVICE_HEALTH and PERSONAL_DATA.", "device_id", "device_name")
 )
 
 // Users and seats.
 var (
-	UsersUp   = gauge(gUsers, "zerotrust_users_up", "1 for each user with a connected device. Needs the devices collector.", "gateway_seat", "access_seat", "user_id", "user_email")
+	UsersUp   = gauge(gUsers, "zerotrust_users_up", "1 for each user with a connected device. Needs PERSONAL_DATA and the devices collector.", "gateway_seat", "access_seat", "user_id", "user_email")
 	Users     = gauge(gUsers, "zerotrust_users", "Users known to the account.")
 	SeatsUsed = gauge(gUsers, "zerotrust_seats_used", "Users holding a seat. A user with both kinds is counted once in type=\"any\".", "type")
 )

@@ -118,6 +118,9 @@ func serve(ctx context.Context, cfg *config.Config, client *cloudflare.Client, s
 	if ip := ln.Addr().(*net.TCPAddr).IP; cfg.PersonalData && !cfg.Demo && !ip.IsLoopback() {
 		slog.Warn("metrics include user emails and device names, and anyone who can reach this address can read them; set PERSONAL_DATA=false to leave them out")
 	}
+	if cfg.DeviceHealth && !cfg.PersonalData {
+		slog.Warn("DEVICE_HEALTH has no effect without PERSONAL_DATA=true, because its series name each device")
+	}
 	slog.Info("listening", "address", ln.Addr().String(), "version", version, "demo", cfg.Demo)
 
 	done := make(chan error, 1)
