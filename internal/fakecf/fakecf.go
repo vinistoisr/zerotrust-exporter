@@ -489,7 +489,7 @@ func (s *Server) graphql(w http.ResponseWriter, body string) {
 	case strings.Contains(req.Query, "gatewayL7RequestsAdaptiveGroups"):
 		rows = []obj{g(n(600), obj{"action": "allow"}), g(n(12), obj{"action": "block"}), g(n(8), obj{"action": "isolate"})}
 	case strings.Contains(req.Query, "gatewayL4SessionsAdaptiveGroups"):
-		rows = []obj{g(n(300), obj{"action": "allow", "transport": "TCP"}), g(n(90), obj{"action": "allow", "transport": "UDP"}), g(n(5), obj{"action": "block", "transport": "TCP"})}
+		rows = []obj{g(n(300), obj{"action": "allow", "transport": 0}), g(n(90), obj{"action": "allow", "transport": 2}), g(n(5), obj{"action": "block", "transport": 0})}
 	case strings.Contains(req.Query, "accessLoginRequestsAdaptiveGroups"):
 		login := func(rate float64, ok int, idp string, app int, country string) obj {
 			return g(n(rate), obj{"isSuccessfulLogin": ok, "identityProvider": idp, "appId": id(app), "country": country})

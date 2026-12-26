@@ -141,6 +141,46 @@ func TestValuesChangeBetweenRuns(t *testing.T) {
 }
 
 // v1 crashed on names containing a double quote.
+// Cloudflare sends transport as a number, which the simulated data once hid.
+func TestNetworkTransportNames(t *testing.T) {
+	f := newFixture(t, nil)
+	f.fake.Override("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"data":{"viewer":{"accounts":[{"rows":[
+			{"count":3,"dimensions":{"action":"allow","transport":0}},
+			{"count":2,"dimensions":{"action":"allow","transport":1}},
+			{"count":4,"dimensions":{"action":"allow","transport":2}},
+			{"count":1,"dimensions":{"action":"block","transport":9}}]}]}}}`))
+	})
+	f.run("gateway_network")
+	for _, l := range []string{"action=allow,transport=tcp", "action=allow,transport=quic", "action=allow,transport=udp", "action=block,transport=code_9"} {
+		if f.count("zerotrust_gateway_network_sessions_total{"+l) != 1 {
+			t.Errorf("no series for %s", l)
+		}
+	}
+}
+
+func TestHiddenCountryIsLeftBlank(t *testing.T) {
+	f := newFixture(t, nil)
+	f.fake.Override("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"data":{"viewer":{"accounts":[{"rows":[{"dimensions":{"deviceId":"a","status":"connected","ispIPv4Aso":"Example ISP","ispIPv4Country":"REDACTED"}}]}]}}}`))
+	})
+	f.run("devices_connection")
+	f.want("zerotrust_devices_by_isp{country=,isp=Example ISP}", 1)
+}
+
+// A test that only failed has no timings; zero would look like a fast result.
+func TestFailedDexTestHasNoTiming(t *testing.T) {
+	f := newFixture(t, nil)
+	f.fake.Override("/graphql", func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte(`{"data":{"viewer":{"accounts":[{"rows":[{"uniq":{"deviceIds":1},"dimensions":{"testId":"00000000-0000-4000-8000-000000000701"},
+			"quantiles":{"resourceFetchTimeMsP50":null,"resourceFetchTimeMsP95":null,"resourceFetchTimeMsP99":null}}]}]}}}`))
+	})
+	f.run("dex_fleet")
+	if f.count("zerotrust_dex_test_devices{") != 1 || f.count("zerotrust_dex_http_fetch_quantile_ms{") != 0 {
+		t.Errorf("a failed test must be counted without a timing: %v", f.scrape())
+	}
+}
+
 func TestAwkwardNames(t *testing.T) {
 	f := newFixture(t, nil)
 	f.fake.Override("cfd_tunnel", func(w http.ResponseWriter, _ *http.Request) {

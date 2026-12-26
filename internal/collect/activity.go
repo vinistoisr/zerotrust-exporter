@@ -38,8 +38,8 @@ func quantileFields(field string) string {
 // setQuantiles exports the quantiles Cloudflare calculated for a row.
 func setQuantiles(b *metrics.Batch, def *metrics.Def, r row, field string, labels ...string) {
 	for _, q := range quantiles {
-		if v, ok := r.Quantiles[field+q.suffix]; ok {
-			b.Set(def, v, append(labels[:len(labels):len(labels)], q.label)...)
+		if v := r.Quantiles[field+q.suffix]; v != nil {
+			b.Set(def, *v, append(labels[:len(labels):len(labels)], q.label)...)
 		}
 	}
 }
@@ -224,7 +224,11 @@ func (s *set) devicesConnection(ctx context.Context) (*metrics.Batch, error) {
 		b.Add(metrics.DevicesBySetting, 1, "always_on", orUnknown(d.AlwaysOn))
 		b.Add(metrics.DevicesBySetting, 1, "switch_locked", orUnknown(d.SwitchLocked))
 		if s.opt.PersonalData && d.ISP != "" { // a provider can point to one person
-			b.Add(metrics.DevicesByISP, 1, d.ISP, d.ISPCountry)
+			country := d.ISPCountry
+			if country == "REDACTED" { // Cloudflare hides it from some tokens
+				country = ""
+			}
+			b.Add(metrics.DevicesByISP, 1, d.ISP, country)
 		}
 	}
 	sort.Float64s(latency)

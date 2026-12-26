@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"strings"
 	"sync"
 	"time"
 
@@ -37,12 +36,12 @@ type row struct {
 		Applications float64 `json:"applications"`
 		Users        float64 `json:"users"`
 	} `json:"uniq"`
-	Quantiles  map[string]float64 `json:"quantiles"`
+	Quantiles  map[string]*float64 `json:"quantiles"` // null when nothing was measured
 	Dimensions struct {
 		ResolverDecision  int    `json:"resolverDecision"`
 		PolicyName        string `json:"policyName"`
 		Action            string `json:"action"`
-		Transport         string `json:"transport"`
+		Transport         int    `json:"transport"`
 		IsSuccessfulLogin int    `json:"isSuccessfulLogin"`
 		IdentityProvider  string `json:"identityProvider"`
 		AppID             string `json:"appId"`
@@ -199,10 +198,17 @@ func (s *set) gatewayHTTP() collectFunc {
 		func(b *metrics.Batch, r row) { b.Add(metrics.GatewayHTTP, r.Count, r.Dimensions.Action) })
 }
 
+// transports maps the transport codes documented in the analytics schema.
+var transports = map[int]string{0: "tcp", 1: "quic", 2: "udp"}
+
 func (s *set) gatewayNetwork() collectFunc {
 	return s.accumulate("gatewayL4SessionsAdaptiveGroups", "count dimensions { action transport }",
 		func(b *metrics.Batch, r row) {
-			b.Add(metrics.GatewayNetwork, r.Count, r.Dimensions.Action, strings.ToLower(r.Dimensions.Transport))
+			name, ok := transports[r.Dimensions.Transport]
+			if !ok {
+				name = fmt.Sprintf("code_%d", r.Dimensions.Transport)
+			}
+			b.Add(metrics.GatewayNetwork, r.Count, r.Dimensions.Action, name)
 		})
 }
 
